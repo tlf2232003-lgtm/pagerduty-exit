@@ -2,7 +2,7 @@
   'use strict';
 
   const STATE = {
-    isPro: false,
+    isPro: (typeof window !== "undefined" && !!window.PAGERDUTY_EXIT_CONFIG && window.PAGERDUTY_EXIT_CONFIG.offlinePro === true),
     proPriceUsd: 19,
     checkoutUrl: '',
     unlockPrefix: 'PDEXIT-PRO-',
@@ -358,20 +358,6 @@
     });
   }
 
-  function unlockPro(code) {
-    const clean = (code || '').trim().toUpperCase();
-    if (clean.startsWith(STATE.unlockPrefix) && clean.length >= STATE.unlockPrefix.length + 4) {
-      STATE.isPro = true;
-      if (typeof document !== 'undefined') {
-        el('proStatus').innerHTML = '<span class="badge ok">PRO UNLOCKED</span> Multi-file batch scan, unlimited CSV, Cutover Runbook Markdown &amp; .ics enabled.';
-      }
-      return true;
-    }
-    if (typeof document !== 'undefined') {
-      el('proStatus').innerHTML = '<span class="badge danger">Invalid code</span> Expected format: <code>PDEXIT-PRO-XXXX</code>';
-    }
-    return false;
-  }
 
   function initDom() {
     if (typeof document === 'undefined') return;
@@ -428,7 +414,7 @@
 
     el('btnExportRunbook').addEventListener('click', () => {
       if (!STATE.isPro) {
-        alert('Unlock PagerDutyExit Pro (PDEXIT-PRO-XXXX) to export the Vendor-Neutral On-Call Cutover Runbook.');
+        alert('Unlock PagerDutyExit Pro (offline package) to export the Vendor-Neutral On-Call Cutover Runbook.');
         return;
       }
       const seats = Number(el('seatCount').value) || 5;
@@ -450,24 +436,51 @@
 
     el('btnExportIcs').addEventListener('click', () => {
       if (!STATE.isPro) {
-        alert('Unlock PagerDutyExit Pro (PDEXIT-PRO-XXXX) to export the .ics cutover reminder.');
+        alert('Unlock PagerDutyExit Pro (offline package) to export the .ics cutover reminder.');
         return;
       }
       downloadBlob('pagerdutyexit-cutover-review.ics', generateIcs(), 'text/calendar;charset=utf-8');
     });
 
-    el('btnUnlock').addEventListener('click', () => unlockPro(el('proCode').value));
 
-    if (STATE.isPro) {
-      el('proStatus').innerHTML = '<span class="badge ok">PRO OFFLINE EDITION</span> Multi-file batch scan, unlimited CSV, Markdown cutover runbook &amp; .ics pre-unlocked.';
-    }
 
     renderPricing();
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { PD_PRICING, SAMPLES, calculatePricing, scanOnCallFiles, generateIcs, unlockPro, STATE };
+    module.exports = { PD_PRICING, SAMPLES, calculatePricing, scanOnCallFiles, generateIcs,  STATE };
   } else {
     window.addEventListener('DOMContentLoaded', initDom);
   }
+})();
+
+;(function () {
+  function renderProPurchase() {
+    var cfg = window.PAGERDUTY_EXIT_CONFIG || {};
+    var box = document.getElementById("pro-purchase");
+    if (!box) return;
+    var price = cfg.proPriceLabel || ("$" + (cfg.proPriceUsd || cfg.priceUsd));
+    if (!/one[ -]?time/i.test(price)) price += " one-time";
+    document.getElementById("pro-purchase-price").textContent = price;
+    var target = document.getElementById("pro-checkout");
+    target.textContent = "";
+    var url = typeof cfg.checkoutUrl === "string" ? cfg.checkoutUrl.trim() : "";
+    if (url && /^https:\/\//i.test(url)) {
+      var link = document.createElement("a");
+      link.id = "pro-get-link";
+      link.className = "btn";
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "Get Pro";
+      target.appendChild(link);
+    } else {
+      target.textContent = "Coming soon on SellApp";
+    }
+    if (cfg.offlinePro === true) {
+      target.textContent = "You are using the Pro offline package.";
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", renderProPurchase);
+  else renderProPurchase();
 })();
